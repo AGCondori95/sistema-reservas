@@ -81,13 +81,13 @@ Cada servicio tiene esta forma:
 
 ## Endpoints
 
-| Método | Ruta                 | Éxito | Errores                                     |
-| ------ | -------------------- | ----- | ------------------------------------------- |
-| GET    | `/api/services`      | 200   |                                             |
-| GET    | `/api/services/:sid` | 200   | 404 si no existe                            |
-| POST   | `/api/services`      | 201   | 400 si faltan campos                        |
-| PUT    | `/api/services/:sid` | 200   | 400 si el body está vacío, 404 si no existe |
-| DELETE | `/api/services/:sid` | 200   | 404 si no existe                            |
+| Método | Ruta                 | Éxito | Errores                                                       |
+| ------ | -------------------- | ----- | ------------------------------------------------------------- |
+| GET    | `/api/services`      | 200   |                                                               |
+| GET    | `/api/services/:sid` | 200   | 404 si no existe                                              |
+| POST   | `/api/services`      | 201   | 400 si faltan campos                                          |
+| PUT    | `/api/services/:sid` | 200   | 400 si el body no trae campos actualizables, 404 si no existe |
+| DELETE | `/api/services/:sid` | 200   | 404 si no existe                                              |
 
 Los errores responden con la forma `{ "error": "mensaje" }`.
 
@@ -202,7 +202,7 @@ Respuesta `200` (el `id` sigue siendo `4`):
 }
 ```
 
-Respuesta `400` (body vacío o ausente):
+Respuesta `400` (body vacío, ausente o solo con `id` o campos desconocidos):
 
 ```json
 { "error": "El body no tiene campos para actualizar" }

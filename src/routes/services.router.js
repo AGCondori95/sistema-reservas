@@ -1,5 +1,5 @@
 import express from "express";
-import ServiceManager from "../managers/ServiceManager.js";
+import ServiceManager, { REQUIRED_FIELDS } from "../managers/ServiceManager.js";
 
 const router = express.Router();
 
@@ -51,8 +51,8 @@ router.post("/", async (req, res) => {
 });
 
 router.put("/:sid", async (req, res) => {
-  // Un body vacío no actualiza nada: se rechaza en vez de responder 200 sin cambios
-  if (!req.body || Object.keys(req.body).length === 0) {
+  // Body vacío, ausente o solo con id/campos desconocidos: nada que actualizar
+  if (!REQUIRED_FIELDS.some((field) => req.body?.[field] !== undefined)) {
     return res.status(400).json({
       error: "El body no tiene campos para actualizar",
     });

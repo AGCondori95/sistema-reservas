@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 
-const REQUIRED_FIELDS = [
+export const REQUIRED_FIELDS = [
   "name",
   "description",
   "duration",
