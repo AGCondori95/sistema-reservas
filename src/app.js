@@ -15,10 +15,10 @@ app.use((error, req, res, next) => {
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({ error: "JSON mal formado" });
   }
-  // Errores de validación de los managers: traen status 400 y no traen type.
+  // Errores de negocio de los services: traen status (400 o 404) y no traen type.
   // Los de express.json() siempre traen type: siguen como antes (parse 400, resto 500)
-  if (error.status === 400 && !error.type) {
-    return res.status(400).json({ error: error.message });
+  if (error.status && !error.type) {
+    return res.status(error.status).json({ error: error.message });
   }
   console.error(error);
   res.status(500).json({ error: "Error interno del servidor" });
