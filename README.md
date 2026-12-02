@@ -1,6 +1,6 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 2) expone una API REST con Express para gestionar el recurso `services`. Las rutas usan la clase `ServiceManager`, que guarda los servicios en un archivo JSON. Por ahora no hay base de datos ni vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 3) expone una API REST con Express para gestionar dos recursos: `services` y `bookings` (reservas). Las rutas usan las clases `ServiceManager` y `BookingManager`, que guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
 
 ## Requisitos
 
@@ -54,9 +54,12 @@ Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu
 src/
   config/env.config.js         # carga y valida las variables de entorno
   managers/ServiceManager.js   # CRUD de servicios sobre el JSON
+  managers/BookingManager.js   # reservas sobre el JSON
   routes/services.router.js    # endpoints de /api/services
+  routes/bookings.router.js    # endpoints de /api/bookings
   data/services.json           # persistencia de los servicios
-  app.js                       # app de Express: middlewares y routers
+  data/bookings.json           # persistencia de las reservas
+  app.js                       # app de Express: middlewares, routers y manejo de errores
   server.js                    # levanta la app en el PORT del .env
 ```
 
@@ -77,19 +80,22 @@ Cada servicio tiene esta forma:
 ```
 
 - El `id` se genera internamente (el mayor existente + 1). Si el body trae un `id`, se ignora.
-- `name`, `description`, `duration`, `price`, `category` y `available` son obligatorios al crear. Se valida que estén presentes, así que `price: 0` y `available: false` son válidos.
+- `name`, `description`, `duration`, `price`, `category` y `available` son obligatorios al crear. Además de la presencia se valida el tipo: `name`, `description` y `category` deben ser strings no vacíos; `duration` y `price`, números no negativos; `available`, un booleano. `price: 0` y `available: false` son válidos.
+- En `PUT` se valida el tipo de los campos que se envían.
 
-## Endpoints
+## Endpoints de `services`
 
-| Método | Ruta                 | Éxito | Errores                                                       |
-| ------ | -------------------- | ----- | ------------------------------------------------------------- |
-| GET    | `/api/services`      | 200   |                                                               |
-| GET    | `/api/services/:sid` | 200   | 404 si no existe                                              |
-| POST   | `/api/services`      | 201   | 400 si faltan campos                                          |
-| PUT    | `/api/services/:sid` | 200   | 400 si el body no trae campos actualizables, 404 si no existe |
-| DELETE | `/api/services/:sid` | 200   | 404 si no existe                                              |
+| Método | Ruta                 | Éxito | Errores                                                            |
+| ------ | -------------------- | ----- | ------------------------------------------------------------------ |
+| GET    | `/api/services`      | 200   |                                                                    |
+| GET    | `/api/services/:sid` | 200   | 404 si no existe                                                   |
+| POST   | `/api/services`      | 201   | 400 si faltan campos o tienen tipo inválido                        |
+| PUT    | `/api/services/:sid` | 200   | 400 sin campos actualizables o con tipo inválido, 404 si no existe |
+| DELETE | `/api/services/:sid` | 200   | 404 si no existe                                                   |
 
 Los errores responden con la forma `{ "error": "mensaje" }`.
+
+Un body con JSON mal formado responde `400` con `{ "error": "JSON mal formado" }`. Un error inesperado responde `500` con `{ "error": "Error interno del servidor" }`.
 
 ### `GET /api/services`
 
@@ -178,6 +184,12 @@ Respuesta `400` (body `{"name":"Incompleto"}`):
 }
 ```
 
+Respuesta `400` (body con `"price":"abc"` y `"available":"si"`):
+
+```json
+{ "error": "Campos con tipo inválido: price, available" }
+```
+
 ### `PUT /api/services/:sid`
 
 Actualiza solo los campos enviados. El `id` no se puede modificar.
@@ -206,6 +218,12 @@ Respuesta `400` (body vacío, ausente o solo con `id` o campos desconocidos):
 
 ```json
 { "error": "El body no tiene campos para actualizar" }
+```
+
+Respuesta `400` (body `{"price":"abc"}`):
+
+```json
+{ "error": "Campos con tipo inválido: price" }
 ```
 
 Respuesta `404`:
@@ -238,4 +256,107 @@ Respuesta `404`:
 
 ```json
 { "error": "Servicio no encontrado" }
+```
+
+## Recurso `bookings`
+
+Cada reserva tiene esta forma:
+
+```js
+{
+  id: 1,                       // number, generado internamente
+  clientName: "Ana",           // string
+  clientEmail: "ana@mail.com", // string
+  date: "2026-12-10",          // string
+  time: "10:00",               // string
+  status: "pending",           // string, "pending" si no se envía
+  services: [{ service: 1, quantity: 2 }] // id del servicio y cantidad
+}
+```
+
+- `clientName`, `clientEmail`, `date` y `time` son obligatorios y deben ser strings no vacíos. `status` es opcional; si se envía, también debe ser un string no vacío.
+- `services` arranca siempre vacío, aunque el body traiga algo, y el `id` del body se ignora. Los servicios se agregan con `POST /api/bookings/:bid/services/:sid`, que valida que la reserva y el servicio existan.
+- Agregar un servicio que ya está en la reserva incrementa su `quantity` en lugar de duplicar la entrada.
+- Solo se pueden agregar servicios con `available: true`.
+
+## Endpoints de `bookings`
+
+| Método | Ruta                               | Éxito | Errores                                                              |
+| ------ | ---------------------------------- | ----- | -------------------------------------------------------------------- |
+| POST   | `/api/bookings`                    | 201   | 400 si faltan campos o son inválidos                                 |
+| GET    | `/api/bookings/:bid`               | 200   | 404 si no existe                                                     |
+| POST   | `/api/bookings/:bid/services/:sid` | 200   | 404 si no existe la reserva o el servicio, 400 si no está disponible |
+
+### `POST /api/bookings`
+
+```bash
+curl -X POST localhost:8080/api/bookings \
+  -H "Content-Type: application/json" \
+  -d '{"clientName":"Ana","clientEmail":"ana@mail.com","date":"2026-12-10","time":"10:00"}'
+```
+
+Respuesta `201`:
+
+```json
+{
+  "id": 1,
+  "clientName": "Ana",
+  "clientEmail": "ana@mail.com",
+  "date": "2026-12-10",
+  "time": "10:00",
+  "status": "pending",
+  "services": []
+}
+```
+
+Respuesta `400` (body `{"clientName":"Ana"}`):
+
+```json
+{ "error": "Campos faltantes o inválidos: clientEmail, date, time" }
+```
+
+### `GET /api/bookings/:bid`
+
+```bash
+curl localhost:8080/api/bookings/1
+```
+
+Respuesta `200` con la reserva. Respuesta `404`:
+
+```json
+{ "error": "Reserva no encontrada" }
+```
+
+### `POST /api/bookings/:bid/services/:sid`
+
+```bash
+curl -X POST localhost:8080/api/bookings/1/services/1
+```
+
+Respuesta `200` con la reserva actualizada. Si el servicio 1 se agrega dos veces:
+
+```json
+{
+  "id": 1,
+  "clientName": "Ana",
+  "clientEmail": "ana@mail.com",
+  "date": "2026-12-10",
+  "time": "10:00",
+  "status": "pending",
+  "services": [{ "service": 1, "quantity": 2 }]
+}
+```
+
+Errores:
+
+```json
+{ "error": "Reserva no encontrada" }
+```
+
+```json
+{ "error": "Servicio no encontrado" }
+```
+
+```json
+{ "error": "El servicio no está disponible" }
 ```
