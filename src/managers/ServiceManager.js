@@ -1,5 +1,14 @@
 import fs from "node:fs/promises";
 
+const REQUIRED_FIELDS = [
+  "name",
+  "description",
+  "duration",
+  "price",
+  "category",
+  "available",
+];
+
 export default class ServiceManager {
   #path;
 
@@ -19,6 +28,10 @@ export default class ServiceManager {
     }
   }
 
+  async #writeFile(services) {
+    await fs.writeFile(this.#path, JSON.stringify(services, null, 2));
+  }
+
   async getServices() {
     return this.#readFile();
   }
@@ -26,5 +39,38 @@ export default class ServiceManager {
   async getServiceById(id) {
     const services = await this.#readFile();
     return services.find((service) => service.id === id) ?? null;
+  }
+
+  async addService(serviceData) {
+    // === undefined y no por falsy: available: false y price: 0 son valores válidos
+    const missing = REQUIRED_FIELDS.filter(
+      (field) => serviceData?.[field] === undefined,
+    );
+    if (missing.length > 0) {
+      throw new Error(`Faltan campos obligatorios: ${missing.join(", ")}`);
+    }
+
+    const services = await this.#readFile();
+    const id =
+      services.length > 0
+        ? Math.max(...services.map((service) => service.id)) + 1
+        : 1;
+
+    // Se arma el objeto campo por campo: un id que venga en serviceData se ignora
+    const { name, description, duration, price, category, available } =
+      serviceData;
+    const newService = {
+      id,
+      name,
+      description,
+      duration,
+      price,
+      category,
+      available,
+    };
+
+    services.push(newService);
+    await this.#writeFile(services);
+    return newService;
   }
 }
