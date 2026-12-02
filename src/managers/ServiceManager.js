@@ -35,6 +35,7 @@ export default class ServiceManager {
     }
   }
 
+  // shortcut: dos escrituras simultáneas pueden pisarse; resolver si hay carga concurrente real
   async #writeFile(services) {
     await fs.writeFile(this.#path, JSON.stringify(services, null, 2) + "\n");
   }
