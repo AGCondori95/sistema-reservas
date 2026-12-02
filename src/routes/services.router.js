@@ -1,6 +1,9 @@
 import express from "express";
 import ServiceManager, { REQUIRED_FIELDS } from "../managers/ServiceManager.js";
-import { getServices } from "../controllers/services.controller.js";
+import {
+  getServiceById,
+  getServices,
+} from "../controllers/services.controller.js";
 
 const router = express.Router();
 
@@ -11,14 +14,7 @@ const manager = new ServiceManager(
 
 router.get("/", getServices);
 
-router.get("/:sid", async (req, res) => {
-  // req.params llega como string y el id del manager es un número
-  const service = await manager.getServiceById(Number(req.params.sid));
-  if (!service) {
-    return res.status(404).json({ error: "Servicio no encontrado" });
-  }
-  res.status(200).json(service);
-});
+router.get("/:sid", getServiceById);
 
 router.post("/", async (req, res) => {
   try {
