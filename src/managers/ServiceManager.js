@@ -16,6 +16,10 @@ const FIELD_CHECKS = {
 // Derivado de FIELD_CHECKS para no mantener dos listas de campos
 export const REQUIRED_FIELDS = Object.keys(FIELD_CHECKS);
 
+// Error de validación: el middleware de app.js lo responde con 400 y su mensaje
+const validationError = (message) =>
+  Object.assign(new Error(message), { status: 400 });
+
 export default class ServiceManager {
   #path;
 
@@ -55,14 +59,16 @@ export default class ServiceManager {
       (field) => serviceData?.[field] === undefined,
     );
     if (missing.length > 0) {
-      throw new Error(`Faltan campos obligatorios: ${missing.join(", ")}`);
+      throw validationError(
+        `Faltan campos obligatorios: ${missing.join(", ")}`,
+      );
     }
     // Number.isFinite no convierte: "30" o "abc" en duration/price son inválidos
     const invalid = REQUIRED_FIELDS.filter(
       (field) => !FIELD_CHECKS[field](serviceData[field]),
     );
     if (invalid.length > 0) {
-      throw new Error(`Campos con tipo inválido: ${invalid.join(", ")}`);
+      throw validationError(`Campos con tipo inválido: ${invalid.join(", ")}`);
     }
 
     const services = await this.#readFile();
@@ -97,7 +103,7 @@ export default class ServiceManager {
         !FIELD_CHECKS[field](updatedData[field]),
     );
     if (invalid.length > 0) {
-      throw new Error(`Campos con tipo inválido: ${invalid.join(", ")}`);
+      throw validationError(`Campos con tipo inválido: ${invalid.join(", ")}`);
     }
     const services = await this.#readFile();
     const service = services.find((service) => service.id === id);
