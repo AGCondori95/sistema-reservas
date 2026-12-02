@@ -64,4 +64,12 @@ router.put("/:sid", async (req, res) => {
   res.status(200).json(service);
 });
 
+router.delete("/:sid", async (req, res) => {
+  const service = await manager.deleteService(Number(req.params.sid));
+  if (!service) {
+    return res.status(404).json({ error: "Servicio no encontrado" });
+  }
+  res.status(200).json(service);
+});
+
 export default router;
