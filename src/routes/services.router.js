@@ -1,5 +1,6 @@
 import express from "express";
 import ServiceManager, { REQUIRED_FIELDS } from "../managers/ServiceManager.js";
+import { getServices } from "../controllers/services.controller.js";
 
 const router = express.Router();
 
@@ -8,26 +9,7 @@ const manager = new ServiceManager(
   new URL("../data/services.json", import.meta.url),
 );
 
-router.get("/", async (req, res) => {
-  const { category, available } = req.query;
-  let services = await manager.getServices();
-
-  // Los valores de req.query llegan como strings
-  if (category !== undefined) {
-    // Sin distinguir mayúsculas: ?category=estética coincide con "Estética"
-    const wanted = String(category).toLowerCase();
-    // String(): category puede venir null o número desde POST/PUT
-    services = services.filter(
-      (service) => String(service.category).toLowerCase() === wanted,
-    );
-  }
-  if (available !== undefined) {
-    const wanted = available === "true";
-    services = services.filter((service) => service.available === wanted);
-  }
-
-  res.status(200).json(services);
-});
+router.get("/", getServices);
 
 router.get("/:sid", async (req, res) => {
   // req.params llega como string y el id del manager es un número

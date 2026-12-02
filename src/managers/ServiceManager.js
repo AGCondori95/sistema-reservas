@@ -44,8 +44,23 @@ export default class ServiceManager {
     await fs.writeFile(this.#path, JSON.stringify(services, null, 2) + "\n");
   }
 
-  async getServices() {
-    return this.#readFile();
+  async getServices({ category, available } = {}) {
+    let services = await this.#readFile();
+
+    // Los filtros vienen de la query de la URL: siempre llegan como strings
+    if (category !== undefined) {
+      // Sin distinguir mayúsculas: ?category=estética coincide con "Estética"
+      const wanted = String(category).toLowerCase();
+      // String(): category puede venir null o número desde POST/PUT
+      services = services.filter(
+        (service) => String(service.category).toLowerCase() === wanted,
+      );
+    }
+    if (available !== undefined) {
+      const wanted = available === "true";
+      services = services.filter((service) => service.available === wanted);
+    }
+    return services;
   }
 
   async getServiceById(id) {
