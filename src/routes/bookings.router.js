@@ -1,7 +1,10 @@
 import express from "express";
 import BookingManager from "../managers/BookingManager.js";
 import ServiceManager from "../managers/ServiceManager.js";
-import { createBooking } from "../controllers/bookings.controller.js";
+import {
+  createBooking,
+  getBookingById,
+} from "../controllers/bookings.controller.js";
 
 const router = express.Router();
 
@@ -17,14 +20,7 @@ const serviceManager = new ServiceManager(
 
 router.post("/", createBooking);
 
-router.get("/:bid", async (req, res) => {
-  // req.params llega como string y el id del manager es un número
-  const booking = await bookingManager.getBookingById(Number(req.params.bid));
-  if (!booking) {
-    return res.status(404).json({ error: "Reserva no encontrada" });
-  }
-  res.status(200).json(booking);
-});
+router.get("/:bid", getBookingById);
 
 router.post("/:bid/services/:sid", async (req, res) => {
   // La existencia del servicio se valida acá, no en BookingManager
