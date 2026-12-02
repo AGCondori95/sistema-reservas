@@ -89,4 +89,14 @@ export default class ServiceManager {
     await this.#writeFile(services);
     return service;
   }
+
+  async deleteService(id) {
+    const services = await this.#readFile();
+    const index = services.findIndex((service) => service.id === id);
+    if (index === -1) return null;
+
+    const [deleted] = services.splice(index, 1);
+    await this.#writeFile(services);
+    return deleted;
+  }
 }
