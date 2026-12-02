@@ -1,4 +1,5 @@
 import ServiceManager, { REQUIRED_FIELDS } from "../managers/ServiceManager.js";
+import * as servicesService from "../services/services.service.js";
 
 // URL relativa a este archivo: funciona sin importar desde dónde se corra node
 const manager = new ServiceManager(
@@ -6,8 +7,8 @@ const manager = new ServiceManager(
 );
 
 export const getServices = async (req, res) => {
-  // El manager filtra por category y available; el resto de la query se ignora
-  const services = await manager.getServices(req.query);
+  // El service filtra por category y available; el resto de la query se ignora
+  const services = await servicesService.getServices(req.query);
   res.status(200).json(services);
 };
 
