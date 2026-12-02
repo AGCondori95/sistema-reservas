@@ -4,6 +4,7 @@ import {
   createService,
   getServiceById,
   getServices,
+  updateService,
 } from "../controllers/services.controller.js";
 
 const router = express.Router();
@@ -19,29 +20,7 @@ router.get("/:sid", getServiceById);
 
 router.post("/", createService);
 
-router.put("/:sid", async (req, res) => {
-  // Body vacío, ausente o solo con id/campos desconocidos: nada que actualizar
-  if (!REQUIRED_FIELDS.some((field) => req.body?.[field] !== undefined)) {
-    return res.status(400).json({
-      error: "El body no tiene campos para actualizar",
-    });
-  }
-  try {
-    // El manager solo copia los campos conocidos: el id del body se ignora
-    const service = await manager.updateService(
-      Number(req.params.sid),
-      req.body,
-    );
-    if (!service) {
-      return res.status(404).json({ error: "Servicio no encontrado" });
-    }
-    res.status(200).json(service);
-  } catch (error) {
-    // Solo la validación de tipos es 400; otro error sigue como 500
-    if (!error.message.startsWith("Campos con tipo inválido")) throw error;
-    res.status(400).json({ error: error.message });
-  }
-});
+router.put("/:sid", updateService);
 
 router.delete("/:sid", async (req, res) => {
   const service = await manager.deleteService(Number(req.params.sid));
