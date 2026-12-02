@@ -16,8 +16,9 @@ router.get("/", async (req, res) => {
   if (category !== undefined) {
     // Sin distinguir mayúsculas: ?category=estética coincide con "Estética"
     const wanted = String(category).toLowerCase();
+    // String(): category puede venir null o número desde POST/PUT
     services = services.filter(
-      (service) => service.category.toLowerCase() === wanted,
+      (service) => String(service.category).toLowerCase() === wanted,
     );
   }
   if (available !== undefined) {
