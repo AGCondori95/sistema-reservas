@@ -29,7 +29,7 @@ export default class ServiceManager {
   }
 
   async #writeFile(services) {
-    await fs.writeFile(this.#path, JSON.stringify(services, null, 2));
+    await fs.writeFile(this.#path, JSON.stringify(services, null, 2) + "\n");
   }
 
   async getServices() {
