@@ -37,4 +37,16 @@ router.get("/:sid", async (req, res) => {
   res.status(200).json(service);
 });
 
+router.post("/", async (req, res) => {
+  try {
+    // El manager arma el servicio campo por campo: un id en el body se ignora
+    const service = await manager.addService(req.body);
+    res.status(201).json(service);
+  } catch (error) {
+    // Solo la validación es 400; otro error (JSON corrupto, disco) sigue como 500
+    if (!error.message.startsWith("Faltan campos")) throw error;
+    res.status(400).json({ error: error.message });
+  }
+});
+
 export default router;
