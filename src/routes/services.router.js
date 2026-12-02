@@ -45,7 +45,10 @@ router.post("/", async (req, res) => {
     res.status(201).json(service);
   } catch (error) {
     // Solo la validación es 400; otro error (JSON corrupto, disco) sigue como 500
-    if (!error.message.startsWith("Faltan campos")) throw error;
+    const isValidation =
+      error.message.startsWith("Faltan campos") ||
+      error.message.startsWith("Campos con tipo inválido");
+    if (!isValidation) throw error;
     res.status(400).json({ error: error.message });
   }
 });

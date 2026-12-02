@@ -1,13 +1,20 @@
 import fs from "node:fs/promises";
 
-export const REQUIRED_FIELDS = [
-  "name",
-  "description",
-  "duration",
-  "price",
-  "category",
-  "available",
-];
+// Un chequeo por campo; los usan addService y updateService
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const isAmount = (value) => Number.isFinite(value) && value >= 0;
+
+const FIELD_CHECKS = {
+  name: isText,
+  description: isText,
+  duration: isAmount,
+  price: isAmount,
+  category: isText,
+  available: (value) => typeof value === "boolean",
+};
+
+// Derivado de FIELD_CHECKS para no mantener dos listas de campos
+export const REQUIRED_FIELDS = Object.keys(FIELD_CHECKS);
 
 export default class ServiceManager {
   #path;
@@ -46,8 +53,12 @@ export default class ServiceManager {
     const missing = REQUIRED_FIELDS.filter(
       (field) => serviceData?.[field] === undefined,
     );
-    if (missing.length > 0) {
-      throw new Error(`Faltan campos obligatorios: ${missing.join(", ")}`);
+    // Number.isFinite no convierte: "30" o "abc" en duration/price son inválidos
+    const invalid = REQUIRED_FIELDS.filter(
+      (field) => !FIELD_CHECKS[field](serviceData[field]),
+    );
+    if (invalid.length > 0) {
+      throw new Error(`Campos con tipo inválido: ${invalid.join(", ")}`);
     }
 
     const services = await this.#readFile();
