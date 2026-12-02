@@ -53,6 +53,9 @@ export default class ServiceManager {
     const missing = REQUIRED_FIELDS.filter(
       (field) => serviceData?.[field] === undefined,
     );
+    if (missing.length > 0) {
+      throw new Error(`Faltan campos obligatorios: ${missing.join(", ")}`);
+    }
     // Number.isFinite no convierte: "30" o "abc" en duration/price son inválidos
     const invalid = REQUIRED_FIELDS.filter(
       (field) => !FIELD_CHECKS[field](serviceData[field]),
