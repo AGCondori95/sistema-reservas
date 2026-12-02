@@ -73,4 +73,21 @@ export default class BookingManager {
     const bookings = await this.#readFile();
     return bookings.find((booking) => booking.id === id) ?? null;
   }
+
+  async addServiceToBooking(bookingId, serviceId) {
+    const bookings = await this.#readFile();
+    const booking = bookings.find((booking) => booking.id === bookingId);
+    if (!booking) return null;
+
+    // Servicio repetido: se suma quantity en vez de duplicar la entrada
+    const entry = booking.services.find((item) => item.service === serviceId);
+    if (entry) {
+      entry.quantity += 1;
+    } else {
+      booking.services.push({ service: serviceId, quantity: 1 });
+    }
+
+    await this.#writeFile(bookings);
+    return booking;
+  }
 }
