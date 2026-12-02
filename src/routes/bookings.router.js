@@ -1,6 +1,7 @@
 import express from "express";
 import BookingManager from "../managers/BookingManager.js";
 import ServiceManager from "../managers/ServiceManager.js";
+import { createBooking } from "../controllers/bookings.controller.js";
 
 const router = express.Router();
 
@@ -14,17 +15,7 @@ const serviceManager = new ServiceManager(
   new URL("../data/services.json", import.meta.url),
 );
 
-router.post("/", async (req, res) => {
-  try {
-    // El manager arma la reserva: id y services del body se ignoran
-    const booking = await bookingManager.createBooking(req.body);
-    res.status(201).json(booking);
-  } catch (error) {
-    // Solo la validación es 400; otro error (JSON corrupto, disco) sigue como 500
-    if (!error.message.startsWith("Campos faltantes")) throw error;
-    res.status(400).json({ error: error.message });
-  }
-});
+router.post("/", createBooking);
 
 router.get("/:bid", async (req, res) => {
   // req.params llega como string y el id del manager es un número
