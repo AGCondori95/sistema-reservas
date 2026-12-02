@@ -49,4 +49,19 @@ router.post("/", async (req, res) => {
   }
 });
 
+router.put("/:sid", async (req, res) => {
+  // Un body vacío no actualiza nada: se rechaza en vez de responder 200 sin cambios
+  if (!req.body || Object.keys(req.body).length === 0) {
+    return res.status(400).json({
+      error: "El body no tiene campos para actualizar",
+    });
+  }
+  // El manager solo copia los campos conocidos: el id del body se ignora
+  const service = await manager.updateService(Number(req.params.sid), req.body);
+  if (!service) {
+    return res.status(404).json({ error: "Servicio no encontrado" });
+  }
+  res.status(200).json(service);
+});
+
 export default router;
