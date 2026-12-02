@@ -1,5 +1,9 @@
 import servicesRepository from "../repositories/services.repository.js";
 
+// Error con status: el middleware de app.js lo responde con ese status y su mensaje
+const httpError = (status, message) =>
+  Object.assign(new Error(message), { status });
+
 export const getServices = async ({ category, available } = {}) => {
   let services = await servicesRepository.getAll();
 
@@ -17,4 +21,10 @@ export const getServices = async ({ category, available } = {}) => {
     services = services.filter((service) => service.available === wanted);
   }
   return services;
+};
+
+export const getServiceById = async (id) => {
+  const service = await servicesRepository.getById(id);
+  if (!service) throw httpError(404, "Servicio no encontrado");
+  return service;
 };

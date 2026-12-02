@@ -13,11 +13,8 @@ export const getServices = async (req, res) => {
 };
 
 export const getServiceById = async (req, res) => {
-  // req.params llega como string y el id del manager es un número
-  const service = await manager.getServiceById(Number(req.params.sid));
-  if (!service) {
-    return res.status(404).json({ error: "Servicio no encontrado" });
-  }
+  // req.params llega como string y el id del service es un número
+  const service = await servicesService.getServiceById(Number(req.params.sid));
   res.status(200).json(service);
 };
 
