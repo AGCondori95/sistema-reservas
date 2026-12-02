@@ -68,4 +68,9 @@ export default class BookingManager {
     await this.#writeFile(bookings);
     return newBooking;
   }
+
+  async getBookingById(id) {
+    const bookings = await this.#readFile();
+    return bookings.find((booking) => booking.id === id) ?? null;
+  }
 }

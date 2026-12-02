@@ -20,4 +20,13 @@ router.post("/", async (req, res) => {
   }
 });
 
+router.get("/:bid", async (req, res) => {
+  // req.params llega como string y el id del manager es un número
+  const booking = await bookingManager.getBookingById(Number(req.params.bid));
+  if (!booking) {
+    return res.status(404).json({ error: "Reserva no encontrada" });
+  }
+  res.status(200).json(booking);
+});
+
 export default router;
