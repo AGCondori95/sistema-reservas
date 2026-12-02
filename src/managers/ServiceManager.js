@@ -89,6 +89,15 @@ export default class ServiceManager {
   }
 
   async updateService(id, updatedData) {
+    // Solo se validan los campos que vienen: PUT es una actualización parcial
+    const invalid = REQUIRED_FIELDS.filter(
+      (field) =>
+        updatedData?.[field] !== undefined &&
+        !FIELD_CHECKS[field](updatedData[field]),
+    );
+    if (invalid.length > 0) {
+      throw new Error(`Campos con tipo inválido: ${invalid.join(", ")}`);
+    }
     const services = await this.#readFile();
     const service = services.find((service) => service.id === id);
     if (!service) return null;
