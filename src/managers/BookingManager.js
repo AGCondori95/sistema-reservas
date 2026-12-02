@@ -37,7 +37,11 @@ export default class BookingManager {
       invalid.push("status");
     }
     if (invalid.length > 0) {
-      throw new Error(`Campos faltantes o inválidos: ${invalid.join(", ")}`);
+      // status 400: el middleware de app.js lo responde con este mensaje
+      throw Object.assign(
+        new Error(`Campos faltantes o inválidos: ${invalid.join(", ")}`),
+        { status: 400 },
+      );
     }
 
     const bookings = await this.#readFile();
