@@ -1,6 +1,7 @@
 import express from "express";
 import ServiceManager, { REQUIRED_FIELDS } from "../managers/ServiceManager.js";
 import {
+  createService,
   getServiceById,
   getServices,
 } from "../controllers/services.controller.js";
@@ -16,20 +17,7 @@ router.get("/", getServices);
 
 router.get("/:sid", getServiceById);
 
-router.post("/", async (req, res) => {
-  try {
-    // El manager arma el servicio campo por campo: un id en el body se ignora
-    const service = await manager.addService(req.body);
-    res.status(201).json(service);
-  } catch (error) {
-    // Solo la validación es 400; otro error (JSON corrupto, disco) sigue como 500
-    const isValidation =
-      error.message.startsWith("Faltan campos") ||
-      error.message.startsWith("Campos con tipo inválido");
-    if (!isValidation) throw error;
-    res.status(400).json({ error: error.message });
-  }
-});
+router.post("/", createService);
 
 router.put("/:sid", async (req, res) => {
   // Body vacío, ausente o solo con id/campos desconocidos: nada que actualizar
