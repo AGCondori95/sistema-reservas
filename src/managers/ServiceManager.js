@@ -22,4 +22,9 @@ export default class ServiceManager {
   async getServices() {
     return this.#readFile();
   }
+
+  async getServiceById(id) {
+    const services = await this.#readFile();
+    return services.find((service) => service.id === id) ?? null;
+  }
 }
