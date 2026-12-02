@@ -73,4 +73,20 @@ export default class ServiceManager {
     await this.#writeFile(services);
     return newService;
   }
+
+  async updateService(id, updatedData) {
+    const services = await this.#readFile();
+    const service = services.find((service) => service.id === id);
+    if (!service) return null;
+
+    // Solo se copian los campos conocidos: el id nunca se toca
+    for (const field of REQUIRED_FIELDS) {
+      if (updatedData?.[field] !== undefined) {
+        service[field] = updatedData[field];
+      }
+    }
+
+    await this.#writeFile(services);
+    return service;
+  }
 }
