@@ -1,6 +1,6 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 3) expone una API REST con Express para gestionar dos recursos: `services` y `bookings` (reservas). Las rutas usan las clases `ServiceManager` y `BookingManager`, que guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 4) la API REST con Express está organizada en tres capas: routers, controllers y managers. Expone dos recursos: `services` y `bookings` (reservas). Los managers `ServiceManager` y `BookingManager` guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
 
 ## Requisitos
 
@@ -52,16 +52,24 @@ Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu
 
 ```
 src/
-  config/env.config.js         # carga y valida las variables de entorno
-  managers/ServiceManager.js   # CRUD de servicios sobre el JSON
-  managers/BookingManager.js   # reservas sobre el JSON
-  routes/services.router.js    # endpoints de /api/services
-  routes/bookings.router.js    # endpoints de /api/bookings
-  data/services.json           # persistencia de los servicios
-  data/bookings.json           # persistencia de las reservas
-  app.js                       # app de Express: middlewares, routers y manejo de errores
-  server.js                    # levanta la app en el PORT del .env
+  config/env.config.js                # carga y valida las variables de entorno
+  routes/services.router.js           # endpoints de /api/services
+  routes/bookings.router.js           # endpoints de /api/bookings
+  controllers/services.controller.js  # lee la request y responde, para services
+  controllers/bookings.controller.js  # lee la request y responde, para bookings
+  managers/ServiceManager.js          # CRUD de servicios sobre el JSON
+  managers/BookingManager.js          # reservas sobre el JSON
+  data/services.json                  # persistencia de los servicios
+  data/bookings.json                  # persistencia de las reservas
+  app.js                              # app de Express: middlewares, routers y manejo de errores
+  server.js                           # levanta la app en el PORT del .env
 ```
+
+Cada request pasa por tres capas:
+
+- **Routers**: solo definen los endpoints y los conectan con su controller.
+- **Controllers**: leen `req.params`, `req.query` y `req.body`, llaman al manager y responden con `res.status().json()`. `bookings.controller.js` usa `ServiceManager` para validar que el servicio exista y esté disponible antes de agregarlo a una reserva.
+- **Managers**: leen y escriben los JSON, filtran y validan los datos. No usan `req` ni `res`. Si la validación falla, lanzan un error con `status: 400` y el middleware de errores de `app.js` responde `{ "error": "mensaje" }`.
 
 ## Recurso `services`
 
