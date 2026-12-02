@@ -1,6 +1,6 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 1) implementa la clase `ServiceManager`, que administra los servicios ofrecidos y los guarda en un archivo JSON. Por ahora no hay servidor HTTP, base de datos ni vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 2) expone una API REST con Express para gestionar el recurso `services`. Las rutas usan la clase `ServiceManager`, que guarda los servicios en un archivo JSON. Por ahora no hay base de datos ni vistas.
 
 ## Requisitos
 
@@ -26,17 +26,21 @@ npm start
 o bien:
 
 ```bash
-node src/app.js
+node src/server.js
 ```
 
-`src/app.js` ejercita todos los métodos de `ServiceManager`, tanto los casos válidos como los de error. Al terminar, `src/data/services.json` queda igual que antes de correrlo.
+El servidor escucha en el `PORT` del `.env`:
+
+```
+Servidor escuchando en http://localhost:8080 (development)
+```
 
 ## Variables de entorno
 
-| Variable   | Descripción             | Ejemplo       |
-| ---------- | ----------------------- | ------------- |
-| `PORT`     | Puerto de la aplicación | `8080`        |
-| `NODE_ENV` | Entorno de ejecución    | `development` |
+| Variable   | Descripción          | Ejemplo       |
+| ---------- | -------------------- | ------------- |
+| `PORT`     | Puerto del servidor  | `8080`        |
+| `NODE_ENV` | Entorno de ejecución | `development` |
 
 `src/config/env.config.js` las valida al iniciar. Si falta alguna, la app termina con un mensaje que nombra la variable faltante:
 
@@ -48,10 +52,12 @@ Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu
 
 ```
 src/
-  config/env.config.js       # carga y valida las variables de entorno
-  managers/ServiceManager.js # CRUD de servicios
-  data/services.json         # persistencia de los servicios
-  app.js                     # prueba de todos los métodos
+  config/env.config.js         # carga y valida las variables de entorno
+  managers/ServiceManager.js   # CRUD de servicios sobre el JSON
+  routes/services.router.js    # endpoints de /api/services
+  data/services.json           # persistencia de los servicios
+  app.js                       # app de Express: middlewares y routers
+  server.js                    # levanta la app en el PORT del .env
 ```
 
 ## Recurso `services`
@@ -70,78 +76,166 @@ Cada servicio tiene esta forma:
 }
 ```
 
-- El `id` lo genera el manager (el mayor existente + 1). Nunca se acepta desde afuera.
-- `name`, `description`, `duration`, `price`, `category` y `available` son obligatorios al crear. Se valida que estén presentes (`!== undefined`), así que `price: 0` y `available: false` son válidos.
+- El `id` se genera internamente (el mayor existente + 1). Si el body trae un `id`, se ignora.
+- `name`, `description`, `duration`, `price`, `category` y `available` son obligatorios al crear. Se valida que estén presentes, así que `price: 0` y `available: false` son válidos.
 
-## Uso de `ServiceManager`
+## Endpoints
 
-```js
-import ServiceManager from "./managers/ServiceManager.js";
+| Método | Ruta                 | Éxito | Errores                                     |
+| ------ | -------------------- | ----- | ------------------------------------------- |
+| GET    | `/api/services`      | 200   |                                             |
+| GET    | `/api/services/:sid` | 200   | 404 si no existe                            |
+| POST   | `/api/services`      | 201   | 400 si faltan campos                        |
+| PUT    | `/api/services/:sid` | 200   | 400 si el body está vacío, 404 si no existe |
+| DELETE | `/api/services/:sid` | 200   | 404 si no existe                            |
 
-const manager = new ServiceManager(
-  new URL("./data/services.json", import.meta.url),
-);
+Los errores responden con la forma `{ "error": "mensaje" }`.
+
+### `GET /api/services`
+
+Devuelve todos los servicios. Acepta filtros por query, combinables:
+
+- `category`: compara sin distinguir mayúsculas (`estética` coincide con `Estética`).
+- `available`: `true` o `false`.
+
+```bash
+curl localhost:8080/api/services
+curl "localhost:8080/api/services?available=true"
+curl -G localhost:8080/api/services --data-urlencode "category=estética"
 ```
 
-Todos los métodos son asíncronos.
+Respuesta `200`:
 
-### `getServices()`
-
-Devuelve todos los servicios.
-
-```js
-const services = await manager.getServices();
+```json
+[
+  {
+    "id": 2,
+    "name": "Manicura completa",
+    "description": "Limado, esmaltado y cuidado de cutículas",
+    "duration": 45,
+    "price": 4000,
+    "category": "Estética",
+    "available": true
+  }
+]
 ```
 
-### `getServiceById(id)`
+Si ningún servicio coincide, responde `200` con `[]`.
 
-Devuelve el servicio, o `null` si no existe.
+### `GET /api/services/:sid`
 
-```js
-const service = await manager.getServiceById(1);
-const missing = await manager.getServiceById(99); // null
+```bash
+curl localhost:8080/api/services/1
 ```
 
-### `addService(serviceData)`
+Respuesta `200`:
 
-Crea un servicio con `id` generado y lo devuelve. Si `serviceData` trae un `id`, se ignora. Si falta un campo obligatorio, lanza un error.
-
-```js
-const created = await manager.addService({
-  name: "Consulta inicial",
-  description: "Primera consulta de evaluación",
-  duration: 20,
-  price: 0,
-  category: "General",
-  available: false,
-});
-
-try {
-  await manager.addService({ name: "Incompleto" });
-} catch (error) {
-  console.log(error.message);
-  // Faltan campos obligatorios: description, duration, price, category, available
+```json
+{
+  "id": 1,
+  "name": "Corte de cabello",
+  "description": "Corte clásico para dama o caballero",
+  "duration": 30,
+  "price": 3500,
+  "category": "Peluquería",
+  "available": true
 }
 ```
 
-### `updateService(id, updatedData)`
+Respuesta `404` (por ejemplo, `/api/services/99`):
 
-Actualiza solo los campos enviados y devuelve el servicio actualizado, o `null` si no existe. El `id` no se puede modificar.
-
-```js
-const updated = await manager.updateService(1, {
-  price: 4000,
-  available: false,
-});
-await manager.updateService(1, { id: 500 }); // el id sigue siendo 1
-await manager.updateService(99, { price: 1 }); // null
+```json
+{ "error": "Servicio no encontrado" }
 ```
 
-### `deleteService(id)`
+### `POST /api/services`
 
-Elimina el servicio y lo devuelve, o devuelve `null` si no existe.
+```bash
+curl -X POST localhost:8080/api/services \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Consulta inicial","description":"Primera consulta","duration":20,"price":0,"category":"General","available":false}'
+```
 
-```js
-const deleted = await manager.deleteService(3);
-await manager.deleteService(99); // null
+Respuesta `201`:
+
+```json
+{
+  "id": 4,
+  "name": "Consulta inicial",
+  "description": "Primera consulta",
+  "duration": 20,
+  "price": 0,
+  "category": "General",
+  "available": false
+}
+```
+
+Respuesta `400` (body `{"name":"Incompleto"}`):
+
+```json
+{
+  "error": "Faltan campos obligatorios: description, duration, price, category, available"
+}
+```
+
+### `PUT /api/services/:sid`
+
+Actualiza solo los campos enviados. El `id` no se puede modificar.
+
+```bash
+curl -X PUT localhost:8080/api/services/4 \
+  -H "Content-Type: application/json" \
+  -d '{"id":500,"price":1500,"available":true}'
+```
+
+Respuesta `200` (el `id` sigue siendo `4`):
+
+```json
+{
+  "id": 4,
+  "name": "Consulta inicial",
+  "description": "Primera consulta",
+  "duration": 20,
+  "price": 1500,
+  "category": "General",
+  "available": true
+}
+```
+
+Respuesta `400` (body vacío o ausente):
+
+```json
+{ "error": "El body no tiene campos para actualizar" }
+```
+
+Respuesta `404`:
+
+```json
+{ "error": "Servicio no encontrado" }
+```
+
+### `DELETE /api/services/:sid`
+
+```bash
+curl -X DELETE localhost:8080/api/services/4
+```
+
+Respuesta `200` con el servicio eliminado:
+
+```json
+{
+  "id": 4,
+  "name": "Consulta inicial",
+  "description": "Primera consulta",
+  "duration": 20,
+  "price": 1500,
+  "category": "General",
+  "available": true
+}
+```
+
+Respuesta `404`:
+
+```json
+{ "error": "Servicio no encontrado" }
 ```
