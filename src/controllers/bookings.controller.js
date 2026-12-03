@@ -1,16 +1,4 @@
-import BookingManager from "../managers/BookingManager.js";
-import ServiceManager from "../managers/ServiceManager.js";
 import * as bookingsService from "../services/bookings.service.js";
-
-// URL relativa a este archivo: funciona sin importar desde dónde se corra node
-const bookingManager = new BookingManager(
-  new URL("../data/bookings.json", import.meta.url),
-);
-
-// Solo para leer servicios: BookingManager no depende de ServiceManager
-const serviceManager = new ServiceManager(
-  new URL("../data/services.json", import.meta.url),
-);
 
 export const createBooking = async (req, res) => {
   // El service arma la reserva: id y services del body se ignoran.
@@ -26,20 +14,10 @@ export const getBookingById = async (req, res) => {
 };
 
 export const addServiceToBooking = async (req, res) => {
-  // La existencia del servicio se valida acá, no en BookingManager
-  const service = await serviceManager.getServiceById(Number(req.params.sid));
-  if (!service) {
-    return res.status(404).json({ error: "Servicio no encontrado" });
-  }
-  if (!service.available) {
-    return res.status(400).json({ error: "El servicio no está disponible" });
-  }
-  const booking = await bookingManager.addServiceToBooking(
+  // El orden de los chequeos (servicio, disponible, reserva) lo define el service
+  const booking = await bookingsService.addServiceToBooking(
     Number(req.params.bid),
-    service.id,
+    Number(req.params.sid),
   );
-  if (!booking) {
-    return res.status(404).json({ error: "Reserva no encontrada" });
-  }
   res.status(200).json(booking);
 };

@@ -1,4 +1,5 @@
 import bookingsRepository from "../repositories/bookings.repository.js";
+import { getServiceById } from "./services.service.js";
 
 const REQUIRED_FIELDS = ["clientName", "clientEmail", "date", "time"];
 
@@ -42,4 +43,23 @@ export const getBookingById = async (id) => {
   const booking = await bookingsRepository.getById(id);
   if (!booking) throw httpError(404, "Reserva no encontrada");
   return booking;
+};
+
+export const addServiceToBooking = async (bookingId, serviceId) => {
+  // Orden: servicio (404), disponible (400) y recién después la reserva (404)
+  const service = await getServiceById(serviceId);
+  if (!service.available) {
+    throw httpError(400, "El servicio no está disponible");
+  }
+  const booking = await getBookingById(bookingId);
+
+  // Servicio repetido: se suma quantity en vez de duplicar la entrada
+  const entry = booking.services.find((item) => item.service === service.id);
+  if (entry) {
+    entry.quantity += 1;
+  } else {
+    booking.services.push({ service: service.id, quantity: 1 });
+  }
+
+  return bookingsRepository.update(bookingId, { services: booking.services });
 };
