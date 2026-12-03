@@ -98,3 +98,9 @@ export const updateService = async (id, updatedData) => {
   if (!service) throw httpError(404, "Servicio no encontrado");
   return service;
 };
+
+export const deleteService = async (id) => {
+  const service = await servicesRepository.delete(id);
+  if (!service) throw httpError(404, "Servicio no encontrado");
+  return service;
+};
