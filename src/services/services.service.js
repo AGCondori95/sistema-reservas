@@ -73,3 +73,28 @@ export const createService = async (serviceData) => {
     available,
   });
 };
+
+export const updateService = async (id, updatedData) => {
+  // Body vacío, ausente o solo con id/campos desconocidos: nada que actualizar
+  const fields = REQUIRED_FIELDS.filter(
+    (field) => updatedData?.[field] !== undefined,
+  );
+  if (fields.length === 0) {
+    throw httpError(400, "El body no tiene campos para actualizar");
+  }
+  // Solo se validan los campos que vienen: PUT es una actualización parcial
+  const invalid = fields.filter(
+    (field) => !FIELD_CHECKS[field](updatedData[field]),
+  );
+  if (invalid.length > 0) {
+    throw httpError(400, `Campos con tipo inválido: ${invalid.join(", ")}`);
+  }
+
+  // Solo se pasan los campos conocidos: el id nunca se toca
+  const changes = Object.fromEntries(
+    fields.map((field) => [field, updatedData[field]]),
+  );
+  const service = await servicesRepository.update(id, changes);
+  if (!service) throw httpError(404, "Servicio no encontrado");
+  return service;
+};
