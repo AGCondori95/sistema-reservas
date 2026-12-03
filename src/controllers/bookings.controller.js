@@ -20,11 +20,8 @@ export const createBooking = async (req, res) => {
 };
 
 export const getBookingById = async (req, res) => {
-  // req.params llega como string y el id del manager es un número
-  const booking = await bookingManager.getBookingById(Number(req.params.bid));
-  if (!booking) {
-    return res.status(404).json({ error: "Reserva no encontrada" });
-  }
+  // req.params llega como string y el id del service es un número
+  const booking = await bookingsService.getBookingById(Number(req.params.bid));
   res.status(200).json(booking);
 };
 

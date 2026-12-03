@@ -37,3 +37,9 @@ export const createBooking = async (bookingData) => {
     services: [],
   });
 };
+
+export const getBookingById = async (id) => {
+  const booking = await bookingsRepository.getById(id);
+  if (!booking) throw httpError(404, "Reserva no encontrada");
+  return booking;
+};
