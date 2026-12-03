@@ -1,5 +1,6 @@
 import BookingManager from "../managers/BookingManager.js";
 import ServiceManager from "../managers/ServiceManager.js";
+import * as bookingsService from "../services/bookings.service.js";
 
 // URL relativa a este archivo: funciona sin importar desde dónde se corra node
 const bookingManager = new BookingManager(
@@ -12,9 +13,9 @@ const serviceManager = new ServiceManager(
 );
 
 export const createBooking = async (req, res) => {
-  // El manager arma la reserva: id y services del body se ignoran.
+  // El service arma la reserva: id y services del body se ignoran.
   // Si la validación falla, lanza un error con status 400 que responde app.js
-  const booking = await bookingManager.createBooking(req.body);
+  const booking = await bookingsService.createBooking(req.body);
   res.status(201).json(booking);
 };
 
