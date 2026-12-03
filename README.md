@@ -1,6 +1,6 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 4) la API REST con Express está organizada en tres capas: routers, controllers y managers. Expone dos recursos: `services` y `bookings` (reservas). Los managers `ServiceManager` y `BookingManager` guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 5) la API REST con Express está organizada en capas: routers, controllers, services, repositories y DAO. Expone dos recursos: `services` y `bookings` (reservas). Los DAO guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
 
 ## Requisitos
 
@@ -52,24 +52,38 @@ Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu
 
 ```
 src/
-  config/env.config.js                # carga y valida las variables de entorno
-  routes/services.router.js           # endpoints de /api/services
-  routes/bookings.router.js           # endpoints de /api/bookings
-  controllers/services.controller.js  # lee la request y responde, para services
-  controllers/bookings.controller.js  # lee la request y responde, para bookings
-  managers/ServiceManager.js          # CRUD de servicios sobre el JSON
-  managers/BookingManager.js          # reservas sobre el JSON
-  data/services.json                  # persistencia de los servicios
-  data/bookings.json                  # persistencia de las reservas
-  app.js                              # app de Express: middlewares, routers y manejo de errores
-  server.js                           # levanta la app en el PORT del .env
+  config/env.config.js                 # carga y valida las variables de entorno
+  routes/services.router.js            # endpoints de /api/services
+  routes/bookings.router.js            # endpoints de /api/bookings
+  controllers/services.controller.js   # lee la request y responde, para services
+  controllers/bookings.controller.js   # lee la request y responde, para bookings
+  services/services.service.js         # reglas de negocio de los servicios
+  services/bookings.service.js         # reglas de negocio de las reservas
+  repositories/services.repository.js  # acceso a los datos de servicios
+  repositories/bookings.repository.js  # acceso a los datos de reservas
+  dao/services.dao.js                  # lee y escribe services.json
+  dao/bookings.dao.js                  # lee y escribe bookings.json
+  data/services.json                   # persistencia de los servicios
+  data/bookings.json                   # persistencia de las reservas
+  app.js                               # app de Express: middlewares, routers y manejo de errores
+  server.js                            # levanta la app en el PORT del .env
 ```
 
-Cada request pasa por tres capas:
+## Arquitectura en capas
+
+Cada request recorre las capas en este orden:
+
+```
+router → controller → service → repository → DAO → archivo JSON
+```
 
 - **Routers**: solo definen los endpoints y los conectan con su controller.
-- **Controllers**: leen `req.params`, `req.query` y `req.body`, llaman al manager y responden con `res.status().json()`. `bookings.controller.js` usa `ServiceManager` para validar que el servicio exista y esté disponible antes de agregarlo a una reserva.
-- **Managers**: leen y escriben los JSON, filtran y validan los datos. No usan `req` ni `res`. Si la validación falla, lanzan un error con `status: 400` y el middleware de errores de `app.js` responde `{ "error": "mensaje" }`.
+- **Controllers**: leen `req.params`, `req.query` y `req.body`, convierten `:sid` y `:bid` a número, llaman al service y responden con `res.status().json()`. No validan ni chequean si un recurso existe.
+- **Services**: tienen las reglas de negocio y no conocen `req` ni `res`. Validan los campos, aplican los filtros `category` y `available`, rechazan un `PUT` sin campos actualizables, asignan `status: "pending"` por defecto y, al agregar un servicio a una reserva, comprueban en orden que el servicio exista, que esté disponible y que la reserva exista, y suman `quantity` si el servicio ya estaba. `bookings.service.js` reutiliza `getServiceById` de `services.service.js`.
+- **Repositories**: exponen los métodos de acceso a datos (`getAll`, `getById`, `create`, `update`, `delete`) y delegan en su DAO, sin reglas de negocio. Reciben el DAO por constructor: para cambiar la forma de persistir se les pasa otro DAO sin tocar los services.
+- **DAO**: leen y escriben su archivo JSON. Generan el `id` al crear (el mayor existente + 1) y devuelven `null` si el registro no existe.
+
+Cuando una regla no se cumple, el service lanza un error con `status` (400 o 404) y su mensaje. El middleware de errores de `app.js` responde ese status con `{ "error": "mensaje" }`. Los errores de JSON mal formado siguen respondiendo 400 y los inesperados, 500.
 
 ## Recurso `services`
 
