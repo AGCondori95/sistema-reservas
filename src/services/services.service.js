@@ -4,6 +4,22 @@ import servicesRepository from "../repositories/services.repository.js";
 const httpError = (status, message) =>
   Object.assign(new Error(message), { status });
 
+// Un chequeo por campo; los usan createService y updateService
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const isAmount = (value) => Number.isFinite(value) && value >= 0;
+
+const FIELD_CHECKS = {
+  name: isText,
+  description: isText,
+  duration: isAmount,
+  price: isAmount,
+  category: isText,
+  available: (value) => typeof value === "boolean",
+};
+
+// Derivado de FIELD_CHECKS para no mantener dos listas de campos
+const REQUIRED_FIELDS = Object.keys(FIELD_CHECKS);
+
 export const getServices = async ({ category, available } = {}) => {
   let services = await servicesRepository.getAll();
 
@@ -27,4 +43,33 @@ export const getServiceById = async (id) => {
   const service = await servicesRepository.getById(id);
   if (!service) throw httpError(404, "Servicio no encontrado");
   return service;
+};
+
+export const createService = async (serviceData) => {
+  // === undefined y no por falsy: available: false y price: 0 son valores válidos
+  const missing = REQUIRED_FIELDS.filter(
+    (field) => serviceData?.[field] === undefined,
+  );
+  if (missing.length > 0) {
+    throw httpError(400, `Faltan campos obligatorios: ${missing.join(", ")}`);
+  }
+  // Number.isFinite no convierte: "30" o "abc" en duration/price son inválidos
+  const invalid = REQUIRED_FIELDS.filter(
+    (field) => !FIELD_CHECKS[field](serviceData[field]),
+  );
+  if (invalid.length > 0) {
+    throw httpError(400, `Campos con tipo inválido: ${invalid.join(", ")}`);
+  }
+
+  // Se arma el objeto campo por campo: un id que venga en serviceData se ignora
+  const { name, description, duration, price, category, available } =
+    serviceData;
+  return servicesRepository.create({
+    name,
+    description,
+    duration,
+    price,
+    category,
+    available,
+  });
 };

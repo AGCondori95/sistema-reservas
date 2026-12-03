@@ -19,9 +19,9 @@ export const getServiceById = async (req, res) => {
 };
 
 export const createService = async (req, res) => {
-  // El manager arma el servicio campo por campo: un id en el body se ignora.
+  // El service arma el servicio campo por campo: un id en el body se ignora.
   // Si la validación falla, lanza un error con status 400 que responde app.js
-  const service = await manager.addService(req.body);
+  const service = await servicesService.createService(req.body);
   res.status(201).json(service);
 };
 
