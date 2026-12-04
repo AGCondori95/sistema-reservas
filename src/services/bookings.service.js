@@ -64,5 +64,7 @@ export const addServiceToBooking = async (bookingId, serviceId) => {
     booking.services.push({ service: service._id, quantity: 1 });
   }
 
+  // shortcut: dos POST simultáneos pueden perder una suma de quantity;
+  // pasar a un $inc atómico si hay carga concurrente real
   return bookingsRepository.update(bookingId, { services: booking.services });
 };
