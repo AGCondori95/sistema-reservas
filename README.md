@@ -1,10 +1,11 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 5) la API REST con Express está organizada en capas: routers, controllers, services, repositories y DAO. Expone dos recursos: `services` y `bookings` (reservas). Los DAO guardan los datos en archivos JSON, así que no se pierden al reiniciar el servidor. Por ahora no hay base de datos ni vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 6) la API REST con Express está organizada en capas (routers, controllers, services, repositories y DAO) y persiste los datos en MongoDB Atlas con Mongoose. Expone tres recursos: `services`, `bookings` (reservas) y `messages`. Por ahora no hay vistas.
 
 ## Requisitos
 
-- Node.js 20 o superior
+- Node.js 20.19 o superior
+- Un cluster de MongoDB Atlas con la IP de tu máquina habilitada en Network Access
 
 ## Instalación
 
@@ -15,7 +16,11 @@ npm install
 cp .env.example .env
 ```
 
-Después completa los valores en `.env` (ver [Variables de entorno](#variables-de-entorno)).
+Después completa los valores en `.env` (ver [Variables de entorno](#variables-de-entorno)) y carga los datos iniciales:
+
+```bash
+npm run seed
+```
 
 ## Ejecución
 
@@ -29,23 +34,44 @@ o bien:
 node src/server.js
 ```
 
-El servidor escucha en el `PORT` del `.env`:
+El servidor se conecta a MongoDB y recién después escucha en el `PORT` del `.env`:
 
 ```
 Servidor escuchando en http://localhost:8080 (development)
 ```
 
-## Variables de entorno
-
-| Variable   | Descripción          | Ejemplo       |
-| ---------- | -------------------- | ------------- |
-| `PORT`     | Puerto del servidor  | `8080`        |
-| `NODE_ENV` | Entorno de ejecución | `development` |
-
-`src/config/env.config.js` las valida al iniciar. Si falta alguna, la app termina con un mensaje que nombra la variable faltante:
+Si la conexión falla (URI incorrecta, IP no habilitada en Atlas), la app termina con el motivo:
 
 ```
-Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu archivo .env (usa .env.example como guía).
+Error al conectar a MongoDB: ...
+```
+
+## Datos iniciales
+
+`npm run seed` vacía las colecciones `services`, `bookings` y `messages` y carga tres servicios con `_id` fijos:
+
+| `_id`                      | Servicio                 | Disponible |
+| -------------------------- | ------------------------ | ---------- |
+| `000000000000000000000001` | Corte de cabello         | sí         |
+| `000000000000000000000002` | Manicura completa        | sí         |
+| `000000000000000000000003` | Masaje descontracturante | no         |
+
+**Atención:** borra todos los datos de la base que indica `MONGO_URI`.
+
+## Variables de entorno
+
+| Variable    | Descripción                     | Ejemplo                                                           |
+| ----------- | ------------------------------- | ----------------------------------------------------------------- |
+| `PORT`      | Puerto del servidor             | `8080`                                                            |
+| `NODE_ENV`  | Entorno de ejecución            | `development`                                                     |
+| `MONGO_URI` | URI de conexión a MongoDB Atlas | `mongodb+srv://<usuario>:<contraseña>@<cluster>/sistema-reservas` |
+
+El nombre al final de la URI (`sistema-reservas`) es la base que se usa; sin él, MongoDB usa `test`. Nunca subas tu `.env` ni la URI real al repositorio.
+
+`src/config/env.config.js` las valida al iniciar y es el único archivo que lee `process.env`. Si falta alguna, la app termina con un mensaje que nombra la variable faltante:
+
+```
+Error de configuración: faltan variables de entorno requeridas: MONGO_URI. Revisa tu archivo .env (usa .env.example como guía).
 ```
 
 ## Estructura
@@ -53,20 +79,27 @@ Error de configuración: faltan variables de entorno requeridas: PORT. Revisa tu
 ```
 src/
   config/env.config.js                 # carga y valida las variables de entorno
+  models/service.model.js              # schema de Mongoose de los servicios
+  models/booking.model.js              # schema de las reservas (services por ObjectId)
+  models/message.model.js              # schema de los mensajes
   routes/services.router.js            # endpoints de /api/services
   routes/bookings.router.js            # endpoints de /api/bookings
+  routes/messages.router.js            # endpoints de /api/messages
   controllers/services.controller.js   # lee la request y responde, para services
   controllers/bookings.controller.js   # lee la request y responde, para bookings
+  controllers/messages.controller.js   # lee la request y responde, para messages
   services/services.service.js         # reglas de negocio de los servicios
   services/bookings.service.js         # reglas de negocio de las reservas
+  services/messages.service.js         # reglas de negocio de los mensajes
   repositories/services.repository.js  # acceso a los datos de servicios
   repositories/bookings.repository.js  # acceso a los datos de reservas
-  dao/services.dao.js                  # lee y escribe services.json
-  dao/bookings.dao.js                  # lee y escribe bookings.json
-  data/services.json                   # persistencia de los servicios
-  data/bookings.json                   # persistencia de las reservas
+  repositories/messages.repository.js  # acceso a los datos de mensajes
+  dao/services.dao.js                  # consultas a la colección services
+  dao/bookings.dao.js                  # consultas a la colección bookings
+  dao/messages.dao.js                  # consultas a la colección messages
   app.js                               # app de Express: middlewares, routers y manejo de errores
-  server.js                            # levanta la app en el PORT del .env
+  seed.js                              # carga los datos iniciales (npm run seed)
+  server.js                            # conecta a MongoDB y levanta la app en el PORT del .env
 ```
 
 ## Arquitectura en capas
@@ -74,16 +107,21 @@ src/
 Cada request recorre las capas en este orden:
 
 ```
-router → controller → service → repository → DAO → archivo JSON
+router → controller → service → repository → DAO → MongoDB (Mongoose)
 ```
 
 - **Routers**: solo definen los endpoints y los conectan con su controller.
-- **Controllers**: leen `req.params`, `req.query` y `req.body`, convierten `:sid` y `:bid` a número, llaman al service y responden con `res.status().json()`. No validan ni chequean si un recurso existe.
+- **Controllers**: leen `req.params`, `req.query` y `req.body`, llaman al service y responden con `res.status().json()`. Pasan `:sid` y `:bid` tal como llegan. No validan ni chequean si un recurso existe.
 - **Services**: tienen las reglas de negocio y no conocen `req` ni `res`. Validan los campos, aplican los filtros `category` y `available`, rechazan un `PUT` sin campos actualizables, asignan `status: "pending"` por defecto y, al agregar un servicio a una reserva, comprueban en orden que el servicio exista, que esté disponible y que la reserva exista, y suman `quantity` si el servicio ya estaba. `bookings.service.js` reutiliza `getServiceById` de `services.service.js`.
-- **Repositories**: exponen los métodos de acceso a datos (`services`: `getAll`, `getById`, `create`, `update` y `delete`; `bookings`: `create`, `getById` y `update`) y delegan en su DAO, sin reglas de negocio. Reciben el DAO por constructor: para cambiar la forma de persistir se les pasa otro DAO sin tocar los services.
-- **DAO**: leen y escriben su archivo JSON. Generan el `id` al crear (el mayor existente + 1) y devuelven `null` si el registro no existe.
+- **Repositories**: exponen los métodos de acceso a datos (`services`: `getAll`, `getById`, `create`, `update` y `delete`; `bookings`: `create`, `getById` y `update`; `messages`: `getAll` y `create`) y delegan en su DAO, sin reglas de negocio. Reciben el DAO por constructor: la migración de archivos JSON a MongoDB cambió solo los DAO, sin tocar los repositories.
+- **DAO**: consultan su colección con el modelo de Mongoose y devuelven objetos planos (`.lean()`). Devuelven `null` si el documento no existe o si el id no tiene formato de ObjectId.
+- **Models**: definen los schemas con tipos y campos obligatorios. La validación con sus mensajes de error sigue en los services.
 
 Cuando una regla no se cumple, el service lanza un error con `status` (400 o 404) y su mensaje. El middleware de errores de `app.js` responde ese status con `{ "error": "mensaje" }`. Los errores de JSON mal formado siguen respondiendo 400 y los inesperados, 500.
+
+### Ids
+
+Los ids son ObjectId de MongoDB y se exponen como `_id`: un string de 24 caracteres hexadecimales. Un id con formato inválido (por ejemplo, `abc`) responde 404, igual que un id que no existe.
 
 ## Recurso `services`
 
@@ -91,17 +129,17 @@ Cada servicio tiene esta forma:
 
 ```js
 {
-  id: 1,                      // number, generado internamente
-  name: "Corte de cabello",   // string
+  _id: "000000000000000000000001", // ObjectId, generado por MongoDB
+  name: "Corte de cabello",         // string
   description: "Corte clásico para dama o caballero", // string
-  duration: 30,               // number, en minutos
-  price: 3500,                // number
-  category: "Peluquería",     // string
-  available: true             // boolean
+  duration: 30,                     // number, en minutos
+  price: 3500,                      // number
+  category: "Peluquería",           // string
+  available: true                   // boolean
 }
 ```
 
-- El `id` se genera internamente (el mayor existente + 1). Si el body trae un `id`, se ignora.
+- El `_id` lo genera MongoDB. Si el body trae un `id` o `_id`, se ignora.
 - `name`, `description`, `duration`, `price`, `category` y `available` son obligatorios al crear. Además de la presencia se valida el tipo: `name`, `description` y `category` deben ser strings no vacíos; `duration` y `price`, números no negativos; `available`, un booleano. `price: 0` y `available: false` son válidos.
 - En `PUT` se valida el tipo de los campos que se envían.
 
@@ -137,7 +175,7 @@ Respuesta `200`:
 ```json
 [
   {
-    "id": 2,
+    "_id": "000000000000000000000002",
     "name": "Manicura completa",
     "description": "Limado, esmaltado y cuidado de cutículas",
     "duration": 45,
@@ -153,14 +191,14 @@ Si ningún servicio coincide, responde `200` con `[]`.
 ### `GET /api/services/:sid`
 
 ```bash
-curl localhost:8080/api/services/1
+curl localhost:8080/api/services/000000000000000000000001
 ```
 
 Respuesta `200`:
 
 ```json
 {
-  "id": 1,
+  "_id": "000000000000000000000001",
   "name": "Corte de cabello",
   "description": "Corte clásico para dama o caballero",
   "duration": 30,
@@ -170,7 +208,7 @@ Respuesta `200`:
 }
 ```
 
-Respuesta `404` (por ejemplo, `/api/services/99`):
+Respuesta `404` (por ejemplo, `/api/services/ffffffffffffffffffffffff` o `/api/services/abc`):
 
 ```json
 { "error": "Servicio no encontrado" }
@@ -188,13 +226,13 @@ Respuesta `201`:
 
 ```json
 {
-  "id": 4,
   "name": "Consulta inicial",
   "description": "Primera consulta",
   "duration": 20,
   "price": 0,
   "category": "General",
-  "available": false
+  "available": false,
+  "_id": "6b123161dec2fecab2befef9"
 }
 ```
 
@@ -214,19 +252,19 @@ Respuesta `400` (body con `"price":"abc"` y `"available":"si"`):
 
 ### `PUT /api/services/:sid`
 
-Actualiza solo los campos enviados. El `id` no se puede modificar.
+Actualiza solo los campos enviados. El `_id` no se puede modificar.
 
 ```bash
-curl -X PUT localhost:8080/api/services/4 \
+curl -X PUT localhost:8080/api/services/6b123161dec2fecab2befef9 \
   -H "Content-Type: application/json" \
   -d '{"id":500,"price":1500,"available":true}'
 ```
 
-Respuesta `200` (el `id` sigue siendo `4`):
+Respuesta `200` (el `_id` no cambia):
 
 ```json
 {
-  "id": 4,
+  "_id": "6b123161dec2fecab2befef9",
   "name": "Consulta inicial",
   "description": "Primera consulta",
   "duration": 20,
@@ -257,14 +295,14 @@ Respuesta `404`:
 ### `DELETE /api/services/:sid`
 
 ```bash
-curl -X DELETE localhost:8080/api/services/4
+curl -X DELETE localhost:8080/api/services/6b123161dec2fecab2befef9
 ```
 
 Respuesta `200` con el servicio eliminado:
 
 ```json
 {
-  "id": 4,
+  "_id": "6b123161dec2fecab2befef9",
   "name": "Consulta inicial",
   "description": "Primera consulta",
   "duration": 20,
@@ -286,17 +324,18 @@ Cada reserva tiene esta forma:
 
 ```js
 {
-  id: 1,                       // number, generado internamente
-  clientName: "Ana",           // string
-  clientEmail: "ana@mail.com", // string
-  date: "2026-12-10",          // string
-  time: "10:00",               // string
-  status: "pending",           // string, "pending" si no se envía
-  services: [{ service: 1, quantity: 2 }] // id del servicio y cantidad
+  _id: "6b122dc8026f695bf78de8b8", // ObjectId, generado por MongoDB
+  clientName: "Ana",               // string
+  clientEmail: "ana@mail.com",     // string
+  date: "2026-12-10",              // string
+  time: "10:00",                   // string
+  status: "pending",               // string, "pending" si no se envía
+  services: [{ service: "000000000000000000000001", quantity: 2 }] // ObjectId del servicio y cantidad
 }
 ```
 
 - `clientName`, `clientEmail`, `date` y `time` son obligatorios y deben ser strings no vacíos. `status` es opcional; si se envía, también debe ser un string no vacío.
+- `services` guarda una referencia al servicio por su ObjectId, no el servicio completo.
 - `services` arranca siempre vacío, aunque el body traiga algo, y el `id` del body se ignora. Los servicios se agregan con `POST /api/bookings/:bid/services/:sid`, que valida que la reserva y el servicio existan.
 - Agregar un servicio que ya está en la reserva incrementa su `quantity` en lugar de duplicar la entrada.
 - Solo se pueden agregar servicios con `available: true`.
@@ -321,13 +360,13 @@ Respuesta `201`:
 
 ```json
 {
-  "id": 1,
   "clientName": "Ana",
   "clientEmail": "ana@mail.com",
   "date": "2026-12-10",
   "time": "10:00",
   "status": "pending",
-  "services": []
+  "services": [],
+  "_id": "6b122dc8026f695bf78de8b8"
 }
 ```
 
@@ -340,7 +379,7 @@ Respuesta `400` (body `{"clientName":"Ana"}`):
 ### `GET /api/bookings/:bid`
 
 ```bash
-curl localhost:8080/api/bookings/1
+curl localhost:8080/api/bookings/6b122dc8026f695bf78de8b8
 ```
 
 Respuesta `200` con la reserva. Respuesta `404`:
@@ -352,20 +391,20 @@ Respuesta `200` con la reserva. Respuesta `404`:
 ### `POST /api/bookings/:bid/services/:sid`
 
 ```bash
-curl -X POST localhost:8080/api/bookings/1/services/1
+curl -X POST localhost:8080/api/bookings/6b122dc8026f695bf78de8b8/services/000000000000000000000001
 ```
 
-Respuesta `200` con la reserva actualizada. Si el servicio 1 se agrega dos veces:
+Respuesta `200` con la reserva actualizada. Si el servicio `000000000000000000000001` se agrega dos veces:
 
 ```json
 {
-  "id": 1,
+  "_id": "6b122dc8026f695bf78de8b8",
   "clientName": "Ana",
   "clientEmail": "ana@mail.com",
   "date": "2026-12-10",
   "time": "10:00",
   "status": "pending",
-  "services": [{ "service": 1, "quantity": 2 }]
+  "services": [{ "service": "000000000000000000000001", "quantity": 2 }]
 }
 ```
 
@@ -381,4 +420,57 @@ Errores:
 
 ```json
 { "error": "El servicio no está disponible" }
+```
+
+## Recurso `messages`
+
+Cada mensaje tiene esta forma:
+
+```js
+{
+  _id: "6b123088394f6f7dfff2b6d6", // ObjectId, generado por MongoDB
+  user: "ana@mail.com",            // string, email de quien escribe
+  message: "Hola"                  // string
+}
+```
+
+- `user` y `message` son obligatorios y deben ser strings no vacíos. Cualquier otro campo del body se ignora.
+
+## Endpoints de `messages`
+
+| Método | Ruta            | Éxito | Errores                              |
+| ------ | --------------- | ----- | ------------------------------------ |
+| GET    | `/api/messages` | 200   |                                      |
+| POST   | `/api/messages` | 201   | 400 si faltan campos o son inválidos |
+
+### `GET /api/messages`
+
+```bash
+curl localhost:8080/api/messages
+```
+
+Respuesta `200` con todos los mensajes, o `[]` si no hay ninguno.
+
+### `POST /api/messages`
+
+```bash
+curl -X POST localhost:8080/api/messages \
+  -H "Content-Type: application/json" \
+  -d '{"user":"ana@mail.com","message":"Hola"}'
+```
+
+Respuesta `201`:
+
+```json
+{
+  "user": "ana@mail.com",
+  "message": "Hola",
+  "_id": "6b123088394f6f7dfff2b6d6"
+}
+```
+
+Respuesta `400` (body `{}`):
+
+```json
+{ "error": "Campos faltantes o inválidos: user, message" }
 ```

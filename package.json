@@ -1,7 +1,7 @@
 {
   "name": "sistema-reservas",
   "version": "1.0.0",
-  "description": "Backend de un sistema de turnos y reservas: administrador de servicios persistido en JSON",
+  "description": "Backend de un sistema de turnos y reservas: API REST con Express y persistencia en MongoDB Atlas con Mongoose",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
