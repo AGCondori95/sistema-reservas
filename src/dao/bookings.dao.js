@@ -1,64 +1,26 @@
-import fs from "node:fs/promises";
+import mongoose from "mongoose";
+import Booking from "../models/booking.model.js";
 
-// Solo lee y escribe el archivo: las validaciones viven en el service
+// Solo consulta la colección: las validaciones viven en el service
 class BookingsDao {
-  #path;
-
-  constructor(path) {
-    this.#path = path;
-  }
-
-  async #readFile() {
-    try {
-      const content = await fs.readFile(this.#path, "utf8");
-      return JSON.parse(content);
-    } catch (error) {
-      // Si el archivo todavía no existe, arrancamos sin reservas
-      if (error.code === "ENOENT") return [];
-      // JSON corrupto u otro error: no lo tapamos para no pisar datos al escribir
-      throw error;
-    }
-  }
-
-  // shortcut: dos escrituras simultáneas pueden pisarse; resolver si hay carga concurrente real
-  async #writeFile(bookings) {
-    await fs.writeFile(this.#path, JSON.stringify(bookings, null, 2) + "\n");
-  }
-
   async create(data) {
-    const bookings = await this.#readFile();
-    const id =
-      bookings.length > 0
-        ? Math.max(...bookings.map((booking) => booking.id)) + 1
-        : 1;
-
-    // El id va primero para que salga primero en el JSON
-    const newBooking = { id, ...data };
-
-    bookings.push(newBooking);
-    await this.#writeFile(bookings);
-    return newBooking;
+    const booking = await Booking.create(data);
+    return booking.toObject();
   }
 
   async getById(id) {
-    const bookings = await this.#readFile();
-    return bookings.find((booking) => booking.id === id) ?? null;
+    // Un id con formato inválido ("abc") se trata como inexistente: null y 404
+    if (!mongoose.isObjectIdOrHexString(id)) return null;
+    return Booking.findById(id).lean();
   }
 
   async update(id, data) {
-    const bookings = await this.#readFile();
-    const booking = bookings.find((booking) => booking.id === id);
-    if (!booking) return null;
-
-    // Copia todo lo que llega: el service decide qué campos se pasan
-    Object.assign(booking, data);
-
-    await this.#writeFile(bookings);
-    return booking;
+    if (!mongoose.isObjectIdOrHexString(id)) return null;
+    // returnDocument "after": devuelve la reserva ya modificada, como antes
+    return Booking.findByIdAndUpdate(id, data, {
+      returnDocument: "after",
+    }).lean();
   }
 }
 
-// URL relativa a este archivo: funciona sin importar desde dónde se corra node
-export default new BookingsDao(
-  new URL("../data/bookings.json", import.meta.url),
-);
+export default new BookingsDao();

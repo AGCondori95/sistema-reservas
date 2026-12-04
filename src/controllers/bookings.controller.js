@@ -8,16 +8,15 @@ export const createBooking = async (req, res) => {
 };
 
 export const getBookingById = async (req, res) => {
-  // req.params llega como string y el id del service es un número
-  const booking = await bookingsService.getBookingById(Number(req.params.bid));
+  // El id va como string: el DAO lo valida y responde null si no es un ObjectId
+  const booking = await bookingsService.getBookingById(req.params.bid);
   res.status(200).json(booking);
 };
 
 export const addServiceToBooking = async (req, res) => {
-  // El orden de los chequeos (servicio, disponible, reserva) lo define el service.
-  // bid sigue como número hasta migrar bookings; sid ya es un ObjectId
+  // El orden de los chequeos (servicio, disponible, reserva) lo define el service
   const booking = await bookingsService.addServiceToBooking(
-    Number(req.params.bid),
+    req.params.bid,
     req.params.sid,
   );
   res.status(200).json(booking);
