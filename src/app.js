@@ -1,6 +1,7 @@
 import express from "express";
 import servicesRouter from "./routes/services.router.js";
 import bookingsRouter from "./routes/bookings.router.js";
+import messagesRouter from "./routes/messages.router.js";
 
 const app = express();
 
@@ -8,6 +9,7 @@ const app = express();
 app.use(express.json());
 app.use("/api/services", servicesRouter);
 app.use("/api/bookings", bookingsRouter);
+app.use("/api/messages", messagesRouter);
 
 // Va al final: atrapa los errores de express.json() y de las rutas async
 // Los 4 parámetros son obligatorios aunque next no se use: así Express lo reconoce como manejador de errores
