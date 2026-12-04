@@ -1,0 +1,30 @@
+<h1>Servicios</h1>
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th>
+      <th>Descripción</th>
+      <th>Duración</th>
+      <th>Precio</th>
+      <th>Categoría</th>
+      <th>Disponible</th>
+    </tr>
+  </thead>
+  {{! socket.js reescribe este tbody cuando llega services:updated }}
+  <tbody id="services">
+    {{#each services}}
+      <tr>
+        <td>{{name}}</td>
+        <td>{{description}}</td>
+        <td>{{duration}} min</td>
+        <td>${{price}}</td>
+        <td>{{category}}</td>
+        <td>{{#if available}}Sí{{else}}No{{/if}}</td>
+      </tr>
+    {{else}}
+      <tr>
+        <td colspan="6">No hay servicios</td>
+      </tr>
+    {{/each}}
+  </tbody>
+</table>
