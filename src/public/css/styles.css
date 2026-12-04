@@ -22,3 +22,18 @@ td {
   border-bottom: 1px solid #ddd;
   text-align: left;
 }
+
+nav {
+  max-width: 960px;
+  margin: 0 auto 1rem;
+  display: flex;
+  gap: 1rem;
+}
+
+ul {
+  padding-left: 1.25rem;
+}
+
+li {
+  padding: 0.25rem 0;
+}

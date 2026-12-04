@@ -1,0 +1,18 @@
+<h1>Disponibilidad</h1>
+{{! socket.js reescribe estas dos listas cuando llega services:updated }}
+<h2>Disponibles</h2>
+<ul id="available">
+  {{#each available}}
+    <li>{{name}} ({{category}}): {{duration}} min, ${{price}}</li>
+  {{else}}
+    <li>Ninguno</li>
+  {{/each}}
+</ul>
+<h2>No disponibles</h2>
+<ul id="unavailable">
+  {{#each unavailable}}
+    <li>{{name}} ({{category}}): {{duration}} min, ${{price}}</li>
+  {{else}}
+    <li>Ninguno</li>
+  {{/each}}
+</ul>
