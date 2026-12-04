@@ -53,12 +53,15 @@ export const addServiceToBooking = async (bookingId, serviceId) => {
   }
   const booking = await getBookingById(bookingId);
 
-  // Servicio repetido: se suma quantity en vez de duplicar la entrada
-  const entry = booking.services.find((item) => item.service === service.id);
+  // Servicio repetido: se suma quantity en vez de duplicar la entrada.
+  // String(): service._id es un ObjectId y dos ObjectId no se comparan con ===
+  const entry = booking.services.find(
+    (item) => String(item.service) === String(service._id),
+  );
   if (entry) {
     entry.quantity += 1;
   } else {
-    booking.services.push({ service: service.id, quantity: 1 });
+    booking.services.push({ service: service._id, quantity: 1 });
   }
 
   return bookingsRepository.update(bookingId, { services: booking.services });

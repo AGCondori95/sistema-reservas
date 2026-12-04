@@ -7,8 +7,8 @@ export const getServices = async (req, res) => {
 };
 
 export const getServiceById = async (req, res) => {
-  // req.params llega como string y el id del service es un número
-  const service = await servicesService.getServiceById(Number(req.params.sid));
+  // El id va como string: el DAO lo valida y responde null si no es un ObjectId
+  const service = await servicesService.getServiceById(req.params.sid);
   res.status(200).json(service);
 };
 
@@ -21,14 +21,11 @@ export const createService = async (req, res) => {
 
 export const updateService = async (req, res) => {
   // Un id en el body se ignora; los errores 400 y 404 los lanza el service
-  const service = await servicesService.updateService(
-    Number(req.params.sid),
-    req.body,
-  );
+  const service = await servicesService.updateService(req.params.sid, req.body);
   res.status(200).json(service);
 };
 
 export const deleteService = async (req, res) => {
-  const service = await servicesService.deleteService(Number(req.params.sid));
+  const service = await servicesService.deleteService(req.params.sid);
   res.status(200).json(service);
 };

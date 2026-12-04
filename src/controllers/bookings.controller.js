@@ -14,10 +14,11 @@ export const getBookingById = async (req, res) => {
 };
 
 export const addServiceToBooking = async (req, res) => {
-  // El orden de los chequeos (servicio, disponible, reserva) lo define el service
+  // El orden de los chequeos (servicio, disponible, reserva) lo define el service.
+  // bid sigue como número hasta migrar bookings; sid ya es un ObjectId
   const booking = await bookingsService.addServiceToBooking(
     Number(req.params.bid),
-    Number(req.params.sid),
+    req.params.sid,
   );
   res.status(200).json(booking);
 };
