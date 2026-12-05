@@ -26,7 +26,8 @@ export const createBooking = async (bookingData) => {
 };
 
 export const getBookingById = async (id) => {
-  const booking = await bookingsRepository.getById(id);
+  // Con los servicios completos: solo para responder, nunca para volver a guardar
+  const booking = await bookingsRepository.getByIdPopulated(id);
   if (!booking) throw httpError(404, "Reserva no encontrada");
   return booking;
 };
@@ -37,7 +38,9 @@ export const addServiceToBooking = async (bookingId, serviceId) => {
   if (!service.available) {
     throw httpError(400, "El servicio no está disponible");
   }
-  const booking = await getBookingById(bookingId);
+  // Sin populate: services sigue con ObjectId para compararlo y guardarlo
+  const booking = await bookingsRepository.getById(bookingId);
+  if (!booking) throw httpError(404, "Reserva no encontrada");
 
   // Servicio repetido: se suma quantity en vez de duplicar la entrada.
   // String(): service._id es un ObjectId y dos ObjectId no se comparan con ===

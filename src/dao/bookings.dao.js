@@ -14,6 +14,13 @@ class BookingsDao {
     return Booking.findById(id).lean();
   }
 
+  async getByIdPopulated(id) {
+    if (!mongoose.isObjectIdOrHexString(id)) return null;
+    // Solo para leer: cada service pasa del ObjectId al servicio completo,
+    // o a null si el servicio se borró. En la base siguen guardados los ids
+    return Booking.findById(id).populate("services.service").lean();
+  }
+
   async update(id, data) {
     if (!mongoose.isObjectIdOrHexString(id)) return null;
     // returnDocument "after": devuelve la reserva ya modificada, como antes
