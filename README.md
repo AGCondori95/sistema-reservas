@@ -1,10 +1,10 @@
 # Sistema de turnos y reservas
 
-Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 6) la API REST con Express está organizada en capas (routers, controllers, services, repositories y DAO) y persiste los datos en MongoDB Atlas con Mongoose. Expone tres recursos: `services`, `bookings` (reservas) y `messages`. Por ahora no hay vistas.
+Backend en Node.js (ESM) para un sistema de turnos y reservas. En esta etapa (Pre-entrega 7) la API REST con Express está organizada en capas (routers, controllers, services, repositories y DAO) y persiste los datos en MongoDB Atlas con Mongoose. Expone tres recursos: `services`, `bookings` (reservas) y `messages`. Además renderiza dos vistas con Handlebars que se actualizan en tiempo real con Socket.io cuando cambian los servicios.
 
 ## Requisitos
 
-- Node.js 20.19 o superior
+- Node.js 22.21.1 o superior (lo pide `express-handlebars` 8.0.6)
 - Un cluster de MongoDB Atlas con la IP de tu máquina habilitada en Network Access
 
 ## Instalación
@@ -85,9 +85,11 @@ src/
   routes/services.router.js            # endpoints de /api/services
   routes/bookings.router.js            # endpoints de /api/bookings
   routes/messages.router.js            # endpoints de /api/messages
+  routes/views.router.js               # vistas de /views
   controllers/services.controller.js   # lee la request y responde, para services
   controllers/bookings.controller.js   # lee la request y responde, para bookings
   controllers/messages.controller.js   # lee la request y responde, para messages
+  controllers/views.controller.js      # renderiza las vistas con los mismos services
   services/services.service.js         # reglas de negocio de los servicios
   services/bookings.service.js         # reglas de negocio de las reservas
   services/messages.service.js         # reglas de negocio de los mensajes
@@ -97,9 +99,14 @@ src/
   dao/services.dao.js                  # consultas a la colección services
   dao/bookings.dao.js                  # consultas a la colección bookings
   dao/messages.dao.js                  # consultas a la colección messages
-  app.js                               # app de Express: middlewares, routers y manejo de errores
+  views/layouts/main.handlebars        # layout común: navegación y scripts
+  views/services.handlebars            # tabla de servicios
+  views/availability.handlebars        # servicios disponibles y no disponibles
+  public/css/styles.css                # estilos de las vistas
+  public/js/socket.js                  # escucha services:updated y actualiza la vista
+  app.js                               # app de Express: Handlebars, estáticos, routers y errores
   seed.js                              # carga los datos iniciales (npm run seed)
-  server.js                            # conecta a MongoDB y levanta la app en el PORT del .env
+  server.js                            # conecta a MongoDB y levanta la app y Socket.io en el PORT
 ```
 
 ## Arquitectura en capas
@@ -111,7 +118,7 @@ router → controller → service → repository → DAO → MongoDB (Mongoose)
 ```
 
 - **Routers**: solo definen los endpoints y los conectan con su controller.
-- **Controllers**: leen `req.params`, `req.query` y `req.body`, llaman al service y responden con `res.status().json()`. Pasan `:sid` y `:bid` tal como llegan. No validan ni chequean si un recurso existe.
+- **Controllers**: leen `req.params`, `req.query` y `req.body`, llaman al service y responden con `res.status().json()`. Pasan `:sid` y `:bid` tal como llegan. No validan ni chequean si un recurso existe. `views.controller.js` sigue el mismo patrón, pero responde con `res.status().render()`. `createService`, `updateService` y `deleteService` además emiten un evento por Socket.io (ver [Tiempo real](#tiempo-real)).
 - **Services**: tienen las reglas de negocio y no conocen `req` ni `res`. Validan los campos, aplican los filtros `category` y `available`, rechazan un `PUT` sin campos actualizables, asignan `status: "pending"` por defecto y, al agregar un servicio a una reserva, comprueban en orden que el servicio exista, que esté disponible y que la reserva exista, y suman `quantity` si el servicio ya estaba. `bookings.service.js` reutiliza `getServiceById` de `services.service.js`.
 - **Repositories**: exponen los métodos de acceso a datos (`services`: `getAll`, `getById`, `create`, `update` y `delete`; `bookings`: `create`, `getById` y `update`; `messages`: `getAll` y `create`) y delegan en su DAO, sin reglas de negocio. Reciben el DAO por constructor: la migración de archivos JSON a MongoDB cambió solo los DAO, sin tocar los repositories.
 - **DAO**: consultan su colección con el modelo de Mongoose y devuelven objetos planos (`.lean()`). Devuelven `null` si el documento no existe o si el id no tiene formato de ObjectId.
@@ -474,3 +481,38 @@ Respuesta `400` (body `{}`):
 ```json
 { "error": "Campos faltantes o inválidos: user, message" }
 ```
+
+## Vistas
+
+El servidor renderiza las vistas con Handlebars (`express-handlebars`). Los datos salen de MongoDB por las mismas capas que la API: `views.controller.js` llama a `services.service.js`, sin datos fijos en las plantillas.
+
+| Ruta                  | Muestra                                                                     |
+| --------------------- | --------------------------------------------------------------------------- |
+| `/views/services`     | Tabla con nombre, descripción, duración, precio, categoría y disponibilidad |
+| `/views/availability` | Servicios separados en "Disponibles" y "No disponibles"                     |
+
+Con el servidor levantado, abre `http://localhost:8080/views/services` en el navegador. Las dos vistas tienen un enlace a la otra.
+
+Los archivos estáticos (`src/public/`) se sirven desde la raíz: `/css/styles.css` y `/js/socket.js`. Un error inesperado en una vista responde igual que en la API: `500` con `{ "error": "Error interno del servidor" }`.
+
+## Tiempo real
+
+Socket.io comparte el servidor HTTP y el puerto de Express. El cliente se sirve en `/socket.io/socket.io.js`, sin CDN.
+
+Cuando `POST`, `PUT` o `DELETE` de `/api/services` terminan bien, el servidor emite el evento `services:updated` con el listado completo de servicios. `src/public/js/socket.js` lo escucha y reescribe la tabla o las listas de la vista abierta, sin recargar la página. Si la request falla (400 o 404), no se emite nada.
+
+Para probarlo, abre `/views/services` y `/views/availability` en dos pestañas y cambia la disponibilidad de un servicio desde la terminal:
+
+```bash
+curl -X PUT localhost:8080/api/services/000000000000000000000003 \
+  -H "Content-Type: application/json" \
+  -d '{"available":true}'
+```
+
+Las dos pestañas muestran el cambio sin recargar. Para volver al estado del seed, repite el `PUT` con `{"available":false}`.
+
+## Dependencias
+
+`express-handlebars` está fijo en la versión 8.0.6: las versiones 8.0.7 y 9.x piden una versión de Node más nueva.
+
+`npm audit` informa dos vulnerabilidades moderadas en `glob` y `minimatch`, dependencias de `express-handlebars` 8. Afectan a patrones de búsqueda de archivos armados por un atacante. Acá los patrones salen de la carpeta `src/views`, nunca de una request, así que no hay exposición. La corrección llega con `express-handlebars` 9.
