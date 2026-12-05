@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Solo tipos y obligatorios: la validación con sus mensajes vive en services.service.js
+// Solo tipos y obligatorios: la validación con sus mensajes vive en src/schemas
 const serviceSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },

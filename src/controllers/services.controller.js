@@ -20,15 +20,15 @@ export const getServiceById = async (req, res) => {
 };
 
 export const createService = async (req, res) => {
-  // El service arma el servicio campo por campo: un id en el body se ignora.
-  // Si la validación falla, lanza un error con status 400 que responde app.js
+  // validate(createServiceSchema) ya respondió 400 si el body era inválido;
+  // el service arma el servicio campo por campo: un id en el body se ignora
   const service = await servicesService.createService(req.body);
   await emitServices(req);
   res.status(201).json(service);
 };
 
 export const updateService = async (req, res) => {
-  // Un id en el body se ignora; los errores 400 y 404 los lanza el service
+  // Los 400 los responde validate(updateServiceSchema); el 404, el service
   const service = await servicesService.updateService(req.params.sid, req.body);
   await emitServices(req);
   res.status(200).json(service);

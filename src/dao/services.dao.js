@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Service from "../models/service.model.js";
 
-// Solo consulta la colección: las validaciones viven en el service
+// Solo consulta la colección: las validaciones viven en src/schemas
 class ServicesDao {
   async getAll() {
     return Service.find().lean();
