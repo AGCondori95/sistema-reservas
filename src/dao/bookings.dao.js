@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Booking from "../models/booking.model.js";
 
-// Solo consulta la colección: las validaciones viven en el service
+// Solo consulta la colección: las validaciones viven en src/schemas
 class BookingsDao {
   async create(data) {
     const booking = await Booking.create(data);

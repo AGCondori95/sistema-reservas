@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Solo tipos y obligatorios: la validación y el status por defecto viven en bookings.service.js
+// Solo tipos y obligatorios: la validación vive en src/schemas y el status por defecto en bookings.service.js
 const bookingSchema = new mongoose.Schema(
   {
     clientName: { type: String, required: true },
