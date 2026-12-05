@@ -8,9 +8,9 @@ const emitServices = async (req) => {
 };
 
 export const getServices = async (req, res) => {
-  // El service filtra por category y available; el resto de la query se ignora
-  const services = await servicesService.getServices(req.query);
-  res.status(200).json(services);
+  // validate(servicesQuerySchema) ya convirtió la query y completó los defaults
+  const result = await servicesService.getServicesPage(req.query);
+  res.status(200).json(result);
 };
 
 export const getServiceById = async (req, res) => {

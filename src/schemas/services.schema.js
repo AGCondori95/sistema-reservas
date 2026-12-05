@@ -27,3 +27,34 @@ export const updateServiceSchema = createServiceSchema
   .refine((data) => Object.keys(data).length > 0, {
     error: "El body no tiene campos para actualizar",
   });
+
+// Query de GET /api/services: todo llega como string; se convierte, se valida y
+// se completa con los valores por defecto. Parámetros desconocidos se descartan
+const PARAM = "Parámetros inválidos";
+
+const positiveInt = z.coerce
+  .number({ error: PARAM })
+  .int({ error: PARAM })
+  .min(1, { error: PARAM });
+
+export const servicesQuerySchema = z.object({
+  category: z
+    .string({ error: PARAM })
+    .refine((value) => value.trim() !== "", { error: PARAM })
+    .optional(),
+  // Solo "true" o "false", como el filtro de antes; "si" o "1" son inválidos
+  available: z
+    .stringbool({
+      truthy: ["true"],
+      falsy: ["false"],
+      case: "sensitive",
+      error: PARAM,
+    })
+    .optional(),
+  page: positiveInt.default(1),
+  limit: positiveInt.max(50, { error: PARAM }).default(10),
+  sortBy: z
+    .enum(["_id", "name", "price", "duration", "category"], { error: PARAM })
+    .default("_id"),
+  order: z.enum(["asc", "desc"], { error: PARAM }).default("asc"),
+});

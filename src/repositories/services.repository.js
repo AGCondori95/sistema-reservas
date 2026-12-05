@@ -12,6 +12,10 @@ class ServicesRepository {
     return this.#dao.getAll();
   }
 
+  getPage(query) {
+    return this.#dao.getPage(query);
+  }
+
   getById(id) {
     return this.#dao.getById(id);
   }

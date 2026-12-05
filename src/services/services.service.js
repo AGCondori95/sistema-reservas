@@ -23,6 +23,23 @@ export const getServices = async ({ category, available } = {}) => {
   return services;
 };
 
+export const getServicesPage = async (query) => {
+  // Llega validada por servicesQuerySchema: page y limit ya son números
+  const { services, total } = await servicesRepository.getPage(query);
+  const { page, limit } = query;
+  const totalPages = Math.ceil(total / limit);
+  return {
+    services,
+    total,
+    page,
+    limit,
+    totalPages,
+    // Una página fuera de rango responde vacía, con hasPrevPage en true
+    hasPrevPage: page > 1,
+    hasNextPage: page < totalPages,
+  };
+};
+
 export const getServiceById = async (id) => {
   const service = await servicesRepository.getById(id);
   if (!service) throw httpError(404, "Servicio no encontrado");
